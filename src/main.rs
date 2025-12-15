@@ -18,17 +18,17 @@ fn main() -> Result<(), String> {
                 .takes_value(true),
         )
         .subcommand(
-            SubCommand::with_name("last-active").about("Displays the last recorded active task"),
+            SubCommand::with_name("last-active").about("Displays the last recorded active task of today"),
         )
         .subcommand(
             SubCommand::with_name("summary")
                 .about("Displays a task and time summary per work day.")
                 .subcommand(
-                    SubCommand::with_name("all").about("Displays tasks for all available days"),
+                    SubCommand::with_name("all").about("Displays tasks for all available days, including today"),
                 )
                 .subcommand(
                     SubCommand::with_name("last")
-                        .about("Displays tasks of the last days")
+                        .about("Displays tasks of the last completed days")
                         .arg(Arg::with_name("number").default_value("1")),
                 ),
         )
@@ -36,15 +36,15 @@ fn main() -> Result<(), String> {
             SubCommand::with_name("worklog")
                 .about("Displays a log of working times per work day, compatible to the input format.")
                 .subcommand(
-                    SubCommand::with_name("all").about("Displays work log for all available days"),
+                    SubCommand::with_name("all").about("Displays work log for all available days, including today"),
                 )
                 .subcommand(
                     SubCommand::with_name("last")
-                        .about("Displays work log of the last days")
+                        .about("Displays work log of the last completed days")
                         .arg(Arg::with_name("number").default_value("1")),
                 ),
         )
-        .subcommand(SubCommand::with_name("tasks").about("Displays a list of recorded tasks"))
+        .subcommand(SubCommand::with_name("tasks").about("Displays a list of today's recorded tasks"))
         .get_matches();
 
     let file_path = matches.value_of("file").unwrap();

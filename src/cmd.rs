@@ -79,10 +79,12 @@ pub fn summaries(mut w: impl io::Write, path: &str, scope: SummaryScope) -> Resu
 
             for day in day_collector {
                 let day = day?;
-                if days.len() == n {
-                    days.pop_front();
+                if !day.in_progress {
+                    if days.len() == n {
+                        days.pop_front();
+                    }
+                    days.push_back(day.tasks);
                 }
-                days.push_back(day.tasks);
             }
 
             for tasks in days {
@@ -122,10 +124,12 @@ pub fn worklog(mut w: impl io::Write, path: &str, scope: SummaryScope) -> Result
 
             for day in day_collector {
                 let day = day?;
-                if days.len() == n {
-                    days.pop_front();
+                if !day.in_progress {
+                    if days.len() == n {
+                        days.pop_front();
+                    }
+                    days.push_back(day.tasks);
                 }
-                days.push_back(day.tasks);
             }
 
             for tasks in days {
