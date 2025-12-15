@@ -63,6 +63,7 @@ where
 pub struct DayCollection {
     pub tasks: TaskRegistry,
     pub lines: Vec<(usize, LogLine)>,
+    pub in_progress: bool,
 }
 
 pub struct DayCollector<I> {
@@ -92,9 +93,11 @@ where
         self.done = true;
         let lines: Vec<(usize, LogLine)> = self.buffer.drain(..).collect();
         if !lines.is_empty() {
+            let (tasks, in_progress) = self.builder.finish();
             let result = DayCollection {
-                tasks: self.builder.finish(),
+                tasks,
                 lines,
+                in_progress,
             };
             Some(Ok(result))
         } else {
@@ -123,6 +126,7 @@ where
                             let result = DayCollection {
                                 tasks: tasks.clone(),
                                 lines,
+                                in_progress: false,
                             };
 
                             result
