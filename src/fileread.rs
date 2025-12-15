@@ -89,6 +89,11 @@ where
         }
     }
 
+    pub fn current_day(&mut self) -> Option<Result<DayCollection, String>> {
+        self.filter(|d| d.as_ref().is_ok_and(|day| day.in_progress))
+            .last()
+    }
+
     fn process_eof(&mut self) -> Option<Result<DayCollection, String>> {
         self.done = true;
         let lines: Vec<(usize, LogLine)> = self.buffer.drain(..).collect();

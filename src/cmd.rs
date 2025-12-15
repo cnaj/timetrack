@@ -16,9 +16,9 @@ pub fn last_active(mut w: impl io::Write, path: &str) -> Result<(), String> {
         File::open(path).map_err(|err| format!("Could not read file {:?}: {}", path, err))?;
     let lines = io::BufReader::new(file).lines();
     let lines = LogLines::new(lines);
-    let day_collector = DayCollector::new(lines);
+    let mut day_collector = DayCollector::new(lines);
 
-    let last_active = match day_collector.last() {
+    let last_active = match day_collector.current_day() {
         Some(day_result) => {
             let tasks = day_result?.tasks;
             tasks.get_last_active()
@@ -38,9 +38,9 @@ pub fn tasks(mut w: impl io::Write, path: &str) -> Result<(), String> {
         File::open(path).map_err(|err| format!("Could not read file {:?}: {}", path, err))?;
     let lines = io::BufReader::new(file).lines();
     let lines = LogLines::new(lines);
-    let day_collector = DayCollector::new(lines);
+    let mut day_collector = DayCollector::new(lines);
 
-    match day_collector.last() {
+    match day_collector.current_day() {
         Some(day_result) => {
             let registry = day_result?.tasks;
             print::tasks(&mut w, &registry).map_err(map_io_err)?;
