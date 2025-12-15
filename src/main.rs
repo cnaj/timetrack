@@ -18,17 +18,20 @@ fn main() -> Result<(), String> {
                 .takes_value(true),
         )
         .subcommand(
-            SubCommand::with_name("last-active").about("Displays the last recorded active task"),
+            SubCommand::with_name("last-active").about("Displays the last recorded active task of today"),
         )
         .subcommand(
             SubCommand::with_name("summary")
                 .about("Displays a task and time summary per work day.")
                 .subcommand(
-                    SubCommand::with_name("all").about("Displays tasks for all available days"),
+                    SubCommand::with_name("all").about("Displays tasks for all available days, including today"),
+                )
+                .subcommand(
+                    SubCommand::with_name("today").about("Displays tasks for today"),
                 )
                 .subcommand(
                     SubCommand::with_name("last")
-                        .about("Displays tasks of the last days")
+                        .about("Displays tasks of the last completed days")
                         .arg(Arg::with_name("number").default_value("1")),
                 ),
         )
@@ -36,15 +39,18 @@ fn main() -> Result<(), String> {
             SubCommand::with_name("worklog")
                 .about("Displays a log of working times per work day, compatible to the input format.")
                 .subcommand(
-                    SubCommand::with_name("all").about("Displays work log for all available days"),
+                    SubCommand::with_name("all").about("Displays work log for all available days, including today"),
+                )
+                .subcommand(
+                    SubCommand::with_name("today").about("Displays work log for today"),
                 )
                 .subcommand(
                     SubCommand::with_name("last")
-                        .about("Displays work log of the last days")
+                        .about("Displays work log of the last completed days")
                         .arg(Arg::with_name("number").default_value("1")),
                 ),
         )
-        .subcommand(SubCommand::with_name("tasks").about("Displays a list of recorded tasks"))
+        .subcommand(SubCommand::with_name("tasks").about("Displays a list of today's recorded tasks"))
         .get_matches();
 
     let file_path = matches.value_of("file").unwrap();
@@ -55,7 +61,7 @@ fn main() -> Result<(), String> {
         ("summary", Some(sub_matches)) => cmd_summary(&mut w, sub_matches, file_path)?,
         ("worklog", Some(sub_matches)) => cmd_worklog(&mut w, sub_matches, file_path)?,
         ("tasks", Some(_)) => cmd::tasks(&mut w, file_path)?,
-        _ => cmd::summaries(&mut w, file_path, SummaryScope::Last(1))?,
+        _ => cmd::summaries(&mut w, file_path, SummaryScope::Today)?,
     };
 
     Ok(())
@@ -74,6 +80,7 @@ fn cmd_worklog(mut w: impl io::Write, matches: &ArgMatches, file_path: &str) -> 
 fn to_scope(matches: &ArgMatches) -> Result<SummaryScope, String> {
     let scope = match matches.subcommand() {
         ("all", Some(_)) => SummaryScope::All,
+        ("today", Some(_)) => SummaryScope::Today,
         ("last", Some(last_matches)) => match last_matches.value_of("number") {
             None => SummaryScope::Last(1),
             Some(number) => match number.parse::<usize>() {
@@ -81,7 +88,7 @@ fn to_scope(matches: &ArgMatches) -> Result<SummaryScope, String> {
                 Err(e) => return Err(format!("Invalid number given: {}", e)),
             },
         },
-        _ => SummaryScope::Last(1),
+        _ => SummaryScope::Today,
     };
 
     Ok(scope)

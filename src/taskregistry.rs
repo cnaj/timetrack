@@ -151,9 +151,7 @@ impl TaskRegistryBuilder {
                     let name = from
                         .as_ref()
                         .or(self.current_task_name.as_ref())
-                        .ok_or(format!(
-                            "No task active while trying to rename current task"
-                        ))?;
+                        .ok_or("No task active while trying to rename current task".to_string())?;
                     self.task_registry.rename_task(to, name)?;
                     if from.is_none() {
                         self.current_task_name = Some(to.to_owned());
@@ -172,8 +170,9 @@ impl TaskRegistryBuilder {
         Ok(result)
     }
 
-    pub fn finish(&mut self) -> TaskRegistry {
-        if self.state != Idle {
+    pub fn finish(&mut self) -> (TaskRegistry, bool) {
+        let in_progress = self.state != Idle;
+        if in_progress {
             let now = Local::now()
                 .with_second(0)
                 .unwrap()
@@ -186,7 +185,8 @@ impl TaskRegistryBuilder {
         }
 
         self.start_time = None;
-        replace(&mut self.task_registry, TaskRegistry::new())
+        let registry = replace(&mut self.task_registry, TaskRegistry::new());
+        (registry, in_progress)
     }
 
     fn start_work_time(&mut self, entry: &TimelogEntry) {
@@ -263,7 +263,7 @@ impl TaskRegistry {
         let times = self
             .work_times
             .first()
-            .ok_or_else(|| format!("No work times recorded"))?;
+            .ok_or_else(|| "No work times recorded".to_string())?;
         Ok(times.0)
     }
 
