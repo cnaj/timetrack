@@ -5,6 +5,7 @@ use std::io;
 use std::io::BufRead;
 use std::path::Path;
 
+use crate::clock::Clock;
 use crate::taskregistry::{TaskRegistry, TaskRegistryBuilder};
 use crate::timelog::TimelogEntry;
 use std::fmt::Debug;
@@ -69,6 +70,7 @@ pub struct DayCollection {
 }
 
 pub struct DayCollector<I> {
+    clock: Clock,
     it: I,
     builder: TaskRegistryBuilder,
     done: bool,
@@ -80,8 +82,9 @@ impl<I> DayCollector<I>
 where
     I: Iterator<Item = (usize, Result<LogLine>)>,
 {
-    pub fn new(it: I) -> DayCollector<I> {
+    pub fn new(clock: Clock, it: I) -> DayCollector<I> {
         DayCollector {
+            clock,
             it,
             builder: TaskRegistryBuilder::new(),
             done: false,
@@ -99,7 +102,7 @@ where
         self.done = true;
         let lines: Vec<(usize, LogLine)> = self.buffer.drain(..).collect();
         if !lines.is_empty() {
-            let (tasks, in_progress) = self.builder.finish();
+            let (tasks, in_progress) = self.builder.finish(&self.clock);
             let result = DayCollection {
                 tasks,
                 lines,

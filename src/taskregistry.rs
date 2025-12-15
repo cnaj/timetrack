@@ -5,9 +5,10 @@ use std::mem::replace;
 use std::ops::Sub;
 use std::time::Duration;
 
+use crate::clock::Clock;
 use crate::taskregistry::State::{DayTracking, Idle, TaskActive};
 use crate::timelog::{LogEvent, TimelogEntry};
-use chrono::{DateTime, FixedOffset, Local, Timelike};
+use chrono::{DateTime, FixedOffset};
 use thiserror::Error;
 
 const PAUSE_TASK_NAME: &str = "Pause";
@@ -173,17 +174,11 @@ impl TaskRegistryBuilder {
         Ok(result)
     }
 
-    pub fn finish(&mut self) -> (TaskRegistry, bool) {
+    pub fn finish(&mut self, clock: &Clock) -> (TaskRegistry, bool) {
         let in_progress = self.state != Idle;
         if in_progress {
-            let now = Local::now()
-                .with_second(0)
-                .unwrap()
-                .with_nanosecond(0)
-                .unwrap();
-            let time: DateTime<FixedOffset> = now.into();
-            let time = time.with_timezone(now.offset());
-            self.add_entry(&TimelogEntry::new(&time, LogEvent::OffSnapshot))
+            let now = clock.minute_time_now();
+            self.add_entry(&TimelogEntry::new(&now, LogEvent::OffSnapshot))
                 .unwrap();
         }
 

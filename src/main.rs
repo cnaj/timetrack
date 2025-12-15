@@ -2,8 +2,7 @@ use anyhow::{anyhow, Result};
 use clap::{App, Arg, ArgMatches, SubCommand};
 use std::io;
 
-use timetrack::cmd;
-use timetrack::cmd::SummaryScope;
+use timetrack::cmd::{Cmd, SummaryScope};
 
 fn main() -> Result<()> {
     let matches = App::new("timetrack")
@@ -59,25 +58,36 @@ fn main() -> Result<()> {
     let file_path = matches.value_of("file").unwrap();
 
     let mut w = io::stdout();
+    let cmd = Cmd::new();
     match matches.subcommand() {
-        ("last-active", Some(_)) => cmd::last_active(&mut w, file_path)?,
-        ("summary", Some(sub_matches)) => cmd_summary(&mut w, sub_matches, file_path)?,
-        ("worklog", Some(sub_matches)) => cmd_worklog(&mut w, sub_matches, file_path)?,
-        ("tasks", Some(_)) => cmd::tasks(&mut w, file_path)?,
-        _ => cmd::summaries(&mut w, file_path, SummaryScope::Today)?,
+        ("last-active", Some(_)) => cmd.last_active(&mut w, file_path)?,
+        ("summary", Some(sub_matches)) => cmd_summary(&cmd, &mut w, sub_matches, file_path)?,
+        ("worklog", Some(sub_matches)) => cmd_worklog(&cmd, &mut w, sub_matches, file_path)?,
+        ("tasks", Some(_)) => cmd.tasks(&mut w, file_path)?,
+        _ => cmd.summaries(&mut w, file_path, SummaryScope::Today)?,
     };
 
     Ok(())
 }
 
-fn cmd_summary(mut w: impl io::Write, matches: &ArgMatches, file_path: &str) -> Result<()> {
+fn cmd_summary(
+    cmd: &Cmd,
+    mut w: impl io::Write,
+    matches: &ArgMatches,
+    file_path: &str,
+) -> Result<()> {
     let scope = to_scope(matches)?;
-    cmd::summaries(&mut w, file_path, scope)
+    cmd.summaries(&mut w, file_path, scope)
 }
 
-fn cmd_worklog(mut w: impl io::Write, matches: &ArgMatches, file_path: &str) -> Result<()> {
+fn cmd_worklog(
+    cmd: &Cmd,
+    mut w: impl io::Write,
+    matches: &ArgMatches,
+    file_path: &str,
+) -> Result<()> {
     let scope = to_scope(matches)?;
-    cmd::worklog(&mut w, file_path, scope)
+    cmd.worklog(&mut w, file_path, scope)
 }
 
 fn to_scope(matches: &ArgMatches) -> Result<SummaryScope> {
