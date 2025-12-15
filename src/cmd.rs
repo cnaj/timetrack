@@ -8,6 +8,7 @@ use crate::print;
 
 pub enum SummaryScope {
     All,
+    Today,
     Last(usize),
 }
 
@@ -18,7 +19,7 @@ pub fn last_active(mut w: impl io::Write, path: &str) -> Result<(), String> {
     let lines = LogLines::new(lines);
     let mut day_collector = DayCollector::new(lines);
 
-    let last_active = match day_collector.current_day() {
+    let last_active = match day_collector.today() {
         Some(day_result) => {
             let tasks = day_result?.tasks;
             tasks.get_last_active()
@@ -40,7 +41,7 @@ pub fn tasks(mut w: impl io::Write, path: &str) -> Result<(), String> {
     let lines = LogLines::new(lines);
     let mut day_collector = DayCollector::new(lines);
 
-    match day_collector.current_day() {
+    match day_collector.today() {
         Some(day_result) => {
             let registry = day_result?.tasks;
             print::tasks(&mut w, &registry).map_err(map_io_err)?;
@@ -56,7 +57,7 @@ pub fn summaries(mut w: impl io::Write, path: &str, scope: SummaryScope) -> Resu
         File::open(path).map_err(|err| format!("Could not read file {:?}: {}", path, err))?;
     let lines = io::BufReader::new(file).lines();
     let lines = LogLines::new(lines);
-    let day_collector = DayCollector::new(lines);
+    let mut day_collector = DayCollector::new(lines);
 
     match scope {
         SummaryScope::All => {
@@ -66,18 +67,25 @@ pub fn summaries(mut w: impl io::Write, path: &str, scope: SummaryScope) -> Resu
                 writeln!(&mut w).map_err(map_io_err)?;
             }
         }
+        SummaryScope::Today => {
+            if let Some(day) = day_collector.today() {
+                let day = day?;
+                print::day_summary(&mut w, &day.tasks).map_err(map_io_err)?;
+                writeln!(&mut w).map_err(map_io_err)?;
+            }
+        }
         SummaryScope::Last(n) => {
-            let mut day_tasks = VecDeque::with_capacity(n);
+            let mut days = VecDeque::with_capacity(n);
 
             for day in day_collector {
                 let day = day?;
-                if day_tasks.len() == n {
-                    day_tasks.pop_front();
+                if days.len() == n {
+                    days.pop_front();
                 }
-                day_tasks.push_back(day.tasks);
+                days.push_back(day.tasks);
             }
 
-            for tasks in day_tasks {
+            for tasks in days {
                 print::day_summary(&mut w, &tasks).map_err(map_io_err)?;
                 writeln!(&mut w).map_err(map_io_err)?;
             }
@@ -92,7 +100,7 @@ pub fn worklog(mut w: impl io::Write, path: &str, scope: SummaryScope) -> Result
         File::open(path).map_err(|err| format!("Could not read file {:?}: {}", path, err))?;
     let lines = io::BufReader::new(file).lines();
     let lines = LogLines::new(lines);
-    let day_collector = DayCollector::new(lines);
+    let mut day_collector = DayCollector::new(lines);
 
     match scope {
         SummaryScope::All => {
@@ -102,18 +110,25 @@ pub fn worklog(mut w: impl io::Write, path: &str, scope: SummaryScope) -> Result
                 writeln!(&mut w).map_err(map_io_err)?;
             }
         }
+        SummaryScope::Today => {
+            if let Some(day) = day_collector.today() {
+                let day = day?;
+                print::worklog(&mut w, &day.tasks).map_err(map_io_err)?;
+                writeln!(&mut w).map_err(map_io_err)?;
+            }
+        }
         SummaryScope::Last(n) => {
-            let mut day_tasks = VecDeque::with_capacity(n);
+            let mut days = VecDeque::with_capacity(n);
 
             for day in day_collector {
                 let day = day?;
-                if day_tasks.len() == n {
-                    day_tasks.pop_front();
+                if days.len() == n {
+                    days.pop_front();
                 }
-                day_tasks.push_back(day.tasks);
+                days.push_back(day.tasks);
             }
 
-            for tasks in day_tasks {
+            for tasks in days {
                 print::worklog(&mut w, &tasks).map_err(map_io_err)?;
                 writeln!(&mut w).map_err(map_io_err)?;
             }

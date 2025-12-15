@@ -89,7 +89,7 @@ where
         }
     }
 
-    pub fn current_day(&mut self) -> Option<Result<DayCollection, String>> {
+    pub fn today(&mut self) -> Option<Result<DayCollection, String>> {
         self.filter(|d| d.as_ref().is_ok_and(|day| day.in_progress))
             .last()
     }
