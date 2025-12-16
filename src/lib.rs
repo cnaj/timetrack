@@ -1,5 +1,6 @@
 extern crate chrono;
 
+pub mod clock;
 pub mod cmd;
 pub mod fileread;
 pub mod print;
@@ -11,10 +12,10 @@ mod tests {
     use std::io;
     use std::time::Duration;
 
-    use chrono::DateTime;
-
+    use crate::clock::Clock;
     use crate::fileread::{DayCollection, DayCollector, LogLines};
     use crate::taskregistry::{Task, TaskRegistry};
+    use chrono::DateTime;
 
     const BLANK_LINES: &'static str = r#"
 
@@ -273,7 +274,7 @@ mod tests {
             .lines()
             .map(|line| io::Result::Ok(line.to_owned()));
         let lines = LogLines::new(lines);
-        let day_collector = DayCollector::new(lines);
+        let day_collector = DayCollector::new(Clock::new(), lines);
 
         let days_result: Result<Vec<_>, _> = day_collector.collect();
         days_result.unwrap()

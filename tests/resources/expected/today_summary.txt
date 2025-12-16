@@ -1,0 +1,12 @@
+=== 2019-11-29
+	00:00	Pause
+1	00:39	n/n
+2	00:55	Project work
+3	01:32	CHORE - Build system
+4	00:18	Bugfix Export
+5	00:20*	Daily
+-- Work time: 03:44
+-- Work hours:
+on   	off  	time 	pause
+08:21	12:05	03:44	
+

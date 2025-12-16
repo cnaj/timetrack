@@ -1,4 +1,5 @@
-use crate::timelog::LogEvent::{Cancel, Resume, Off, On, Rename, Start, Stop};
+use crate::timelog::LogEvent::{Cancel, Off, On, Rename, Resume, Start, Stop};
+use anyhow::{anyhow, Result};
 use chrono::{DateTime, FixedOffset};
 
 #[derive(Eq, PartialEq, Debug, Clone)]
@@ -32,38 +33,38 @@ impl TimelogEntry {
         }
     }
 
-    pub fn parse_from_str<'a>(line: &'a str) -> Result<TimelogEntry, String> {
+    pub fn parse_from_str<'a>(line: &'a str) -> Result<TimelogEntry> {
         let mut part_it: std::str::Split<'a, char> = line.split('\t');
 
         let time: DateTime<FixedOffset>;
         match part_it.next() {
             Some(time_part) => match DateTime::parse_from_str(time_part, "%Y-%m-%dT%H:%M%z") {
                 Ok(parsed) => time = parsed,
-                Err(_) => return Err("could not parse time".to_owned()),
+                Err(_) => return Err(anyhow!("could not parse time")),
             },
-            None => return Err("expected time part".to_owned()),
+            None => return Err(anyhow!("expected time part")),
         }
 
-        let event_part = part_it.next().ok_or("expected event part")?;
+        let event_part = part_it.next().ok_or(anyhow!("expected event part"))?;
         let event: LogEvent = match event_part {
             "on" => On,
             "off" => Off,
             "resume" => Resume,
             "cancel" => Cancel,
             "start" => {
-                let name = part_it.next().ok_or("expected task name")?;
+                let name = part_it.next().ok_or(anyhow!("expected task name"))?;
                 Start(name.to_owned())
             }
             "stop" => Stop,
             "rename" => {
                 let to = part_it
                     .next()
-                    .ok_or("expected target task name")?
+                    .ok_or(anyhow!("expected target task name"))?
                     .to_owned();
                 let from = part_it.next().map(|s| s.to_owned());
                 Rename { to, from }
             }
-            &_ => return Err("unexpected event: ".to_owned() + event_part),
+            &_ => return Err(anyhow!("unexpected event: {}", event_part)),
         };
 
         let rest: String = part_it.fold(String::new(), |mut acc, part| {
@@ -74,7 +75,7 @@ impl TimelogEntry {
         if rest.is_empty() {
             Ok(TimelogEntry { time, event })
         } else {
-            Err("unexpected trailing content: ".to_owned() + &rest)
+            Err(anyhow!("unexpected trailing content: {}", rest))
         }
     }
 }
@@ -91,7 +92,7 @@ mod tests {
             time: DateTime::parse_from_rfc3339("2019-11-10T16:04:00+01:00").unwrap(),
             event: On,
         };
-        assert_eq!(entry, Ok(expected));
+        assert_eq!(entry.unwrap(), expected);
     }
 
     #[test]
@@ -101,7 +102,7 @@ mod tests {
             &DateTime::parse_from_rfc3339("2019-11-10T16:04:00+01:00").unwrap(),
             Resume,
         );
-        assert_eq!(entry, Ok(expected));
+        assert_eq!(entry.unwrap(), expected);
     }
 
     #[test]
@@ -111,7 +112,7 @@ mod tests {
             "2019-11-10T16:04:00+01:00",
             Start("Refactor code".to_owned()),
         );
-        assert_eq!(entry, Ok(expected));
+        assert_eq!(entry.unwrap(), expected);
     }
 
     #[test]
@@ -119,7 +120,7 @@ mod tests {
         let entry = TimelogEntry::parse_from_str(
             "2019-11-10T16:04+0100\tstart\tfoobar\tthis \tis trailing",
         );
-        let expected = Err("unexpected trailing content: this is trailing".to_owned());
-        assert_eq!(entry, expected);
+        let expected = "unexpected trailing content: this is trailing";
+        assert_eq!(entry.unwrap_err().to_string(), expected);
     }
 }

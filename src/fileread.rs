@@ -1,11 +1,14 @@
+use anyhow::{anyhow, Context, Result};
+use std::error::Error;
 use std::fs::File;
 use std::io;
 use std::io::BufRead;
 use std::path::Path;
 
+use crate::clock::Clock;
 use crate::taskregistry::{TaskRegistry, TaskRegistryBuilder};
 use crate::timelog::TimelogEntry;
-use std::fmt::Display;
+use std::fmt::Debug;
 use std::iter::Enumerate;
 
 #[derive(Eq, PartialEq, Debug, Clone)]
@@ -15,7 +18,7 @@ pub enum LogLine {
 }
 
 impl LogLine {
-    pub fn from_str(line: &str) -> Result<LogLine, String> {
+    pub fn from_str(line: &str) -> Result<LogLine> {
         if line.is_empty() || line.starts_with('#') {
             return Ok(LogLine::Ignored(line.to_owned()));
         }
@@ -32,7 +35,7 @@ pub struct LogLines<T> {
 impl<T, E> LogLines<T>
 where
     T: Iterator<Item = Result<String, E>>,
-    E: Display,
+    E: Error + Send + Sync + 'static,
 {
     pub fn new(src: T) -> LogLines<T> {
         LogLines {
@@ -44,15 +47,15 @@ where
 impl<T, E> Iterator for LogLines<T>
 where
     T: Iterator<Item = Result<String, E>>,
-    E: Display,
+    E: Error + Send + Sync + 'static,
 {
-    type Item = (usize, Result<LogLine, String>);
+    type Item = (usize, Result<LogLine>);
 
     fn next(&mut self) -> Option<Self::Item> {
         self.lines.next().map(|(n, line)| {
             let line_nr = n + 1;
             let line = line
-                .map_err(|err| format!("Could not read line nr. {}: {}", line_nr, err))
+                .with_context(|| format!("Could not read line nr. {}", line_nr))
                 .and_then(|line| LogLine::from_str(line.as_str()));
             (line_nr, line)
         })
@@ -67,6 +70,7 @@ pub struct DayCollection {
 }
 
 pub struct DayCollector<I> {
+    clock: Clock,
     it: I,
     builder: TaskRegistryBuilder,
     done: bool,
@@ -74,13 +78,13 @@ pub struct DayCollector<I> {
     lookahead: usize,
 }
 
-impl<I, E> DayCollector<I>
+impl<I> DayCollector<I>
 where
-    I: Iterator<Item = (usize, Result<LogLine, E>)>,
-    E: Display,
+    I: Iterator<Item = (usize, Result<LogLine>)>,
 {
-    pub fn new(it: I) -> DayCollector<I> {
+    pub fn new(clock: Clock, it: I) -> DayCollector<I> {
         DayCollector {
+            clock,
             it,
             builder: TaskRegistryBuilder::new(),
             done: false,
@@ -89,16 +93,16 @@ where
         }
     }
 
-    pub fn today(&mut self) -> Option<Result<DayCollection, String>> {
-        self.filter(|d| d.as_ref().is_ok_and(|day| day.in_progress))
-            .last()
+    pub fn today(&mut self) -> Result<Option<DayCollection>> {
+        let last_day = self.try_fold(None, |_, day_result| day_result.map(Some))?;
+        Ok(last_day.filter(|day| day.in_progress))
     }
 
-    fn process_eof(&mut self) -> Option<Result<DayCollection, String>> {
+    fn process_eof(&mut self) -> Option<Result<DayCollection>> {
         self.done = true;
         let lines: Vec<(usize, LogLine)> = self.buffer.drain(..).collect();
         if !lines.is_empty() {
-            let (tasks, in_progress) = self.builder.finish();
+            let (tasks, in_progress) = self.builder.finish(&self.clock);
             let result = DayCollection {
                 tasks,
                 lines,
@@ -110,19 +114,17 @@ where
         }
     }
 
-    fn process_next_line(
-        &mut self,
-        n: usize,
-        log_line: LogLine,
-    ) -> Option<Result<DayCollection, String>> {
+    fn process_next_line(&mut self, n: usize, log_line: LogLine) -> Option<Result<DayCollection>> {
         self.buffer.push((n + 1, log_line.clone()));
 
         match log_line {
             LogLine::Entry(entry) => {
                 let result = match self.builder.add_entry(&entry) {
-                    Err(err) => Some(Err(format!(
+                    Err(err) => Some(Err(anyhow!(
                         "{} (while processing {:?} in line {})",
-                        err, entry, n
+                        err,
+                        entry,
+                        n
                     ))),
                     Ok(tasks_opt) => tasks_opt
                         .map(|tasks| {
@@ -152,12 +154,11 @@ where
     }
 }
 
-impl<I, E> Iterator for DayCollector<I>
+impl<I> Iterator for DayCollector<I>
 where
-    I: Iterator<Item = (usize, Result<LogLine, E>)>,
-    E: Display,
+    I: Iterator<Item = (usize, Result<LogLine>)>,
 {
-    type Item = Result<DayCollection, String>;
+    type Item = Result<DayCollection>;
 
     fn next(&mut self) -> Option<Self::Item> {
         if self.done {
@@ -170,7 +171,9 @@ where
             let (n, line) = match next {
                 None => return self.process_eof(),
                 Some((n, line_res)) => match line_res {
-                    Err(err) => return Some(Err(format!("Input error on line {}: {}", n, err))),
+                    Err(err) => {
+                        return Some(Err(err).with_context(|| format!("Input error on line {}", n)))
+                    }
                     Ok(line) => (n, line),
                 },
             };

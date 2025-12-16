@@ -1,11 +1,13 @@
 [package]
 name = "timetrack"
-version = "0.4.0"
+version = "0.4.1"
 authors = ["Tomas Cernaj <tomas@cernaj.de>"]
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
+anyhow = "1.0.96"
 chrono = "0.4.19"
 clap = "2.34.0"
+thiserror = "2.0.11"

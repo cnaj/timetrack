@@ -5,10 +5,11 @@ use std::mem::replace;
 use std::ops::Sub;
 use std::time::Duration;
 
-use chrono::{DateTime, FixedOffset, Local, Timelike};
-
+use crate::clock::Clock;
 use crate::taskregistry::State::{DayTracking, Idle, TaskActive};
 use crate::timelog::{LogEvent, TimelogEntry};
+use chrono::{DateTime, FixedOffset};
+use thiserror::Error;
 
 const PAUSE_TASK_NAME: &str = "Pause";
 const UNDEFINED_TASK_NAME: &str = "n/n";
@@ -42,7 +43,7 @@ impl fmt::Display for Task {
 }
 
 #[derive(Eq, PartialEq, Debug, Copy, Clone)]
-enum State {
+pub enum State {
     Idle,
     DayTracking,
     TaskActive,
@@ -67,7 +68,10 @@ impl TaskRegistryBuilder {
         }
     }
 
-    pub fn add_entry(&mut self, entry: &TimelogEntry) -> Result<Option<TaskRegistry>, String> {
+    pub fn add_entry(
+        &mut self,
+        entry: &TimelogEntry,
+    ) -> Result<Option<TaskRegistry>, TaskRegistryError> {
         let mut result = None;
         self.state = match self.state {
             Idle => match &entry.event {
@@ -94,9 +98,9 @@ impl TaskRegistryBuilder {
                     TaskActive
                 }
                 _ => {
-                    return Err(format!(
-                        "Invalid event {:?} in state {:?}",
-                        entry.event, self.state
+                    return Err(TaskRegistryError::InvalidEvent(
+                        entry.event.clone(),
+                        self.state,
                     ));
                 }
             },
@@ -118,9 +122,9 @@ impl TaskRegistryBuilder {
                     TaskActive
                 }
                 _ => {
-                    return Err(format!(
-                        "Invalid event {:?} in state {:?}",
-                        entry.event, self.state
+                    return Err(TaskRegistryError::InvalidEvent(
+                        entry.event.clone(),
+                        self.state,
                     ));
                 }
             },
@@ -151,7 +155,7 @@ impl TaskRegistryBuilder {
                     let name = from
                         .as_ref()
                         .or(self.current_task_name.as_ref())
-                        .ok_or("No task active while trying to rename current task".to_string())?;
+                        .ok_or(TaskRegistryError::NoTaskActiveForRename)?;
                     self.task_registry.rename_task(to, name)?;
                     if from.is_none() {
                         self.current_task_name = Some(to.to_owned());
@@ -159,9 +163,9 @@ impl TaskRegistryBuilder {
                     TaskActive
                 }
                 _ => {
-                    return Err(format!(
-                        "Invalid event {:?} in state {:?}",
-                        entry.event, self.state
+                    return Err(TaskRegistryError::InvalidEvent(
+                        entry.event.clone(),
+                        self.state,
                     ));
                 }
             },
@@ -170,17 +174,11 @@ impl TaskRegistryBuilder {
         Ok(result)
     }
 
-    pub fn finish(&mut self) -> (TaskRegistry, bool) {
+    pub fn finish(&mut self, clock: &Clock) -> (TaskRegistry, bool) {
         let in_progress = self.state != Idle;
         if in_progress {
-            let now = Local::now()
-                .with_second(0)
-                .unwrap()
-                .with_nanosecond(0)
-                .unwrap();
-            let time: DateTime<FixedOffset> = now.into();
-            let time = time.with_timezone(now.offset());
-            self.add_entry(&TimelogEntry::new(&time, LogEvent::OffSnapshot))
+            let now = clock.minute_time_now();
+            self.add_entry(&TimelogEntry::new(&now, LogEvent::OffSnapshot))
                 .unwrap();
         }
 
@@ -199,13 +197,17 @@ impl TaskRegistryBuilder {
         self.work_start_time = None;
     }
 
-    fn stop_current_task(&mut self, time: &DateTime<FixedOffset>) -> Result<(), String> {
+    fn stop_current_task(&mut self, time: &DateTime<FixedOffset>) -> Result<(), TaskRegistryError> {
         let name = self.current_task_name.as_ref().unwrap().to_string();
         self.stop_task(&name, time)?;
         Ok(())
     }
 
-    fn stop_task(&mut self, name: &str, time: &DateTime<FixedOffset>) -> Result<(), String> {
+    fn stop_task(
+        &mut self,
+        name: &str,
+        time: &DateTime<FixedOffset>,
+    ) -> Result<(), TaskRegistryError> {
         self.record_task_time(name, time, false)
     }
 
@@ -214,11 +216,11 @@ impl TaskRegistryBuilder {
         name: &str,
         time: &DateTime<FixedOffset>,
         keep_active: bool,
-    ) -> Result<(), String> {
+    ) -> Result<(), TaskRegistryError> {
         let time_diff = *time - self.start_time.unwrap();
         let duration: Duration = time_diff
             .to_std()
-            .map_err(|e| format!("Non-continuous timestamp: {}", e))?;
+            .map_err(|_| TaskRegistryError::NonContinuousTimestamp)?;
         self.task_registry
             .record_task_time(name, duration, keep_active)
     }
@@ -233,6 +235,22 @@ impl TaskRegistryBuilder {
         let active = PAUSE_TASK_NAME != name.as_ref();
         self.task_registry.add_task(name, active);
     }
+}
+
+#[derive(Error, Debug)]
+pub enum TaskRegistryError {
+    #[error("No work times recorded")]
+    NoWorkTimesRecorded,
+    #[error("Couldn't find task name '{0}'")]
+    NoSuchTask(String),
+    #[error("Couldn't find task name '{0}' while renaming")]
+    NoSuchRenameTask(String),
+    #[error("No task active while trying to rename current task")]
+    NoTaskActiveForRename,
+    #[error("Non-continuous timestamp")]
+    NonContinuousTimestamp,
+    #[error("Invalid event {0:?} in state {1:?}")]
+    InvalidEvent(LogEvent, State),
 }
 
 #[derive(Debug, Clone)]
@@ -259,11 +277,11 @@ impl TaskRegistry {
         self.tasks.as_slice()
     }
 
-    pub fn get_start_time(&self) -> Result<DateTime<FixedOffset>, String> {
+    pub fn get_start_time(&self) -> Result<DateTime<FixedOffset>, TaskRegistryError> {
         let times = self
             .work_times
             .first()
-            .ok_or_else(|| "No work times recorded".to_string())?;
+            .ok_or(TaskRegistryError::NoWorkTimesRecorded)?;
         Ok(times.0)
     }
 
@@ -284,11 +302,11 @@ impl TaskRegistry {
         name: &str,
         active_time: Duration,
         keep_active: bool,
-    ) -> Result<(), String> {
+    ) -> Result<(), TaskRegistryError> {
         let i = self
             .names
             .get(name)
-            .ok_or(format!("Couldn't find task name '{}'", name))?;
+            .ok_or(TaskRegistryError::NoSuchTask(name.to_string()))?;
         let task = self.tasks.get_mut(*i).unwrap();
         task.duration += active_time;
         task.active = keep_active;
@@ -320,11 +338,11 @@ impl TaskRegistry {
         }
     }
 
-    fn rename_task(&mut self, to: &String, from: &String) -> Result<(), String> {
+    fn rename_task(&mut self, to: &String, from: &String) -> Result<(), TaskRegistryError> {
         let i = self
             .names
             .remove(from.as_str())
-            .ok_or(format!("Couldn't find task name '{}' while renaming", from))?;
+            .ok_or(TaskRegistryError::NoSuchRenameTask(from.to_string()))?;
         self.names.insert(to.to_owned(), i);
         self.tasks.get_mut(i).unwrap().name = to.to_owned();
         Ok(())
