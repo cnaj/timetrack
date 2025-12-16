@@ -1,6 +1,6 @@
 [package]
 name = "timetrack"
-version = "0.4.0"
+version = "0.4.1"
 authors = ["Tomas Cernaj <tomas@cernaj.de>"]
 edition = "2021"
 
