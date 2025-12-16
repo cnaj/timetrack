@@ -23,7 +23,7 @@ impl Cmd {
             clock: Clock::new(),
         }
     }
-    
+
     pub fn with_clock(clock: Clock) -> Self {
         Self { clock }
     }
@@ -34,9 +34,9 @@ impl Cmd {
         let lines = LogLines::new(lines);
         let mut day_collector = DayCollector::new(self.clock.clone(), lines);
 
-        let last_active = match day_collector.today() {
+        let last_active = match day_collector.today()? {
             Some(day_result) => {
-                let tasks = day_result?.tasks;
+                let tasks = day_result.tasks;
                 tasks.get_last_active()
             }
             None => None,
@@ -55,9 +55,9 @@ impl Cmd {
         let lines = LogLines::new(lines);
         let mut day_collector = DayCollector::new(self.clock.clone(), lines);
 
-        match day_collector.today() {
+        match day_collector.today()? {
             Some(day_result) => {
-                let registry = day_result?.tasks;
+                let registry = day_result.tasks;
                 print::tasks(&mut w, &registry)?;
             }
             None => {}
@@ -81,8 +81,7 @@ impl Cmd {
                 }
             }
             SummaryScope::Today => {
-                if let Some(day) = day_collector.today() {
-                    let day = day?;
+                if let Some(day) = day_collector.today()? {
                     print::day_summary(&mut w, &day.tasks)?;
                     writeln!(&mut w)?;
                 }
@@ -125,8 +124,7 @@ impl Cmd {
                 }
             }
             SummaryScope::Today => {
-                if let Some(day) = day_collector.today() {
-                    let day = day?;
+                if let Some(day) = day_collector.today()? {
                     print::worklog(&mut w, &day.tasks)?;
                     writeln!(&mut w)?;
                 }

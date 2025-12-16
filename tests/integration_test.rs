@@ -75,6 +75,28 @@ fn test_summary_today() {
 }
 
 #[test]
+fn test_summary_today_invalid() {
+    let d: PathBuf = [
+        env!("CARGO_MANIFEST_DIR"),
+        "tests",
+        "resources",
+        "timetrack-invalid.csv",
+    ]
+        .iter()
+        .collect();
+    let file = d.to_str().unwrap();
+
+    let time = FixedOffset::east(1 * 3600)
+        .ymd(2019, 11, 29)
+        .and_hms(12, 05, 0);
+    let cmd = Cmd::with_clock(Clock::fixed(time));
+
+    let mut w: Vec<u8> = Vec::new();
+    cmd.summaries(&mut w, file, SummaryScope::Today)
+        .expect_err("Invalid time log should fail");
+}
+
+#[test]
 fn test_worklog() {
     let d: PathBuf = [
         env!("CARGO_MANIFEST_DIR"),

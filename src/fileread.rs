@@ -93,9 +93,9 @@ where
         }
     }
 
-    pub fn today(&mut self) -> Option<Result<DayCollection>> {
-        self.filter(|d| d.as_ref().is_ok_and(|day| day.in_progress))
-            .last()
+    pub fn today(&mut self) -> Result<Option<DayCollection>> {
+        let last_day = self.try_fold(None, |_, day_result| day_result.map(Some))?;
+        Ok(last_day.filter(|day| day.in_progress))
     }
 
     fn process_eof(&mut self) -> Option<Result<DayCollection>> {
