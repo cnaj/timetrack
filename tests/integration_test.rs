@@ -63,9 +63,10 @@ fn test_summary_today() {
 
     let mut w: Vec<u8> = Vec::new();
 
-    let time = FixedOffset::east(1 * 3600)
-        .ymd(2019, 11, 29)
-        .and_hms(12, 05, 0);
+    let time = FixedOffset::east_opt(1 * 3600)
+        .unwrap()
+        .with_ymd_and_hms(2019, 11, 29, 12, 05, 0)
+        .unwrap();
     let cmd = Cmd::with_clock(Clock::fixed(time));
     cmd.summaries(&mut w, file, SummaryScope::Today).unwrap();
 
@@ -86,9 +87,10 @@ fn test_summary_today_invalid() {
         .collect();
     let file = d.to_str().unwrap();
 
-    let time = FixedOffset::east(1 * 3600)
-        .ymd(2019, 11, 29)
-        .and_hms(12, 05, 0);
+    let time = FixedOffset::east_opt(1 * 3600)
+        .unwrap()
+        .with_ymd_and_hms(2019, 11, 29, 12, 05, 0)
+        .unwrap();
     let cmd = Cmd::with_clock(Clock::fixed(time));
 
     let mut w: Vec<u8> = Vec::new();
