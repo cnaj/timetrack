@@ -33,16 +33,12 @@ impl Cmd {
         let lines = LogLines::new(lines);
         let mut day_collector = DayCollector::new(self.clock.clone(), lines);
 
-        let last_active = match day_collector.today()? {
-            Some(day_result) => {
-                let tasks = day_result.tasks;
-                tasks.get_last_active()
-            }
-            None => None,
-        };
-
-        if last_active.is_some() {
-            writeln!(&mut w, "{}", last_active.unwrap().name)?;
+        let last_active = day_collector
+            .tasks_today()?
+            .map(|t| t.get_last_active())
+            .flatten();
+        if let Some(last_active) = last_active {
+            writeln!(&mut w, "{}", last_active.name)?;
         }
 
         Ok(())
@@ -54,13 +50,9 @@ impl Cmd {
         let lines = LogLines::new(lines);
         let mut day_collector = DayCollector::new(self.clock.clone(), lines);
 
-        match day_collector.today()? {
-            Some(day_result) => {
-                let registry = day_result.tasks;
-                print::tasks(&mut w, &registry)?;
-            }
-            None => {}
-        };
+        if let Some(tasks) = day_collector.tasks_today()? {
+            print::tasks(&mut w, &tasks)?;
+        }
 
         Ok(())
     }
@@ -80,14 +72,13 @@ impl Cmd {
                 }
             }
             SummaryScope::Today => {
-                if let Some(day) = day_collector.today()? {
-                    print::day_summary(&mut w, &day.tasks)?;
+                if let Some(tasks) = day_collector.tasks_today()? {
+                    print::day_summary(&mut w, &tasks)?;
                     writeln!(&mut w)?;
                 }
             }
             SummaryScope::Last(n) => {
-                for day in day_collector.last_days(n)? {
-                    let tasks = day.tasks;
+                for tasks in day_collector.tasks_last_days(n)? {
                     print::day_summary(&mut w, &tasks)?;
                     writeln!(&mut w)?;
                 }
@@ -112,14 +103,13 @@ impl Cmd {
                 }
             }
             SummaryScope::Today => {
-                if let Some(day) = day_collector.today()? {
-                    print::worklog(&mut w, &day.tasks)?;
+                if let Some(tasks) = day_collector.tasks_today()? {
+                    print::worklog(&mut w, &tasks)?;
                     writeln!(&mut w)?;
                 }
             }
             SummaryScope::Last(n) => {
-                for day in day_collector.last_days(n)? {
-                    let tasks = day.tasks;
+                for tasks in day_collector.tasks_last_days(n)? {
                     print::worklog(&mut w, &tasks)?;
                     writeln!(&mut w)?;
                 }

@@ -94,12 +94,16 @@ where
         }
     }
 
-    pub fn today(&mut self) -> Result<Option<DayCollection>> {
+    fn today(&mut self) -> Result<Option<DayCollection>> {
         let last_day = self.try_fold(None, |_, day_result| day_result.map(Some))?;
         Ok(last_day.filter(|day| day.in_progress))
     }
 
-    pub fn last_days(&mut self, n: usize) -> Result<Vec<DayCollection>> {
+    pub fn tasks_today(&mut self) -> Result<Option<TaskRegistry>> {
+        self.today().map(|today| today.map(|day| day.tasks))
+    }
+
+    fn last_days(&mut self, n: usize) -> Result<Vec<DayCollection>> {
         let mut days = VecDeque::with_capacity(n);
 
         for day in self {
@@ -112,6 +116,11 @@ where
             }
         }
         Ok(days.into())
+    }
+
+    pub fn tasks_last_days(&mut self, n: usize) -> Result<Vec<TaskRegistry>> {
+        self.last_days(n)
+            .map(|days| days.into_iter().map(|day| day.tasks).collect())
     }
 
     fn process_eof(&mut self) -> Option<Result<DayCollection>> {
@@ -188,7 +197,9 @@ where
                 None => return self.process_eof(),
                 Some((n, line_res)) => match line_res {
                     Err(err) => {
-                        return Some(Err(err).with_context(|| format!("Input error on line {}", n)))
+                        return Some(
+                            Err(err).with_context(|| format!("Input error on line {}", n)),
+                        );
                     }
                     Ok(line) => (n, line),
                 },
