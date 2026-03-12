@@ -1,10 +1,11 @@
+use std::collections::BTreeMap;
 use std::io;
 use std::ops::Sub;
 use std::time::Duration;
 
-use chrono::{DateTime, FixedOffset};
-
 use crate::taskregistry::TaskRegistry;
+use chrono::{DateTime, FixedOffset};
+use regex::Regex;
 
 pub fn tasks(mut w: impl io::Write, registry: &TaskRegistry) -> io::Result<()> {
     let tasks = registry.get_tasks();
@@ -80,6 +81,41 @@ pub fn worklog(mut w: impl io::Write, registry: &TaskRegistry) -> io::Result<()>
         writeln!(&mut w, "{}\t{}", on.format("%FT%R%z"), on_label)?;
         writeln!(&mut w, "{}\toff", off.format("%FT%R%z"))?;
     }
+
+    Ok(())
+}
+
+pub fn task_worklog(mut w: impl io::Write, registry: &TaskRegistry) -> io::Result<()> {
+    let re = Regex::new(r"^([A-Z]{3,8}-\d{1,8})(\s+|:\s+|-)").unwrap();
+
+    let mut issues = BTreeMap::new();
+    for task in registry.get_tasks().iter().skip(1) {
+        let issue = if let Some(caps) = re.captures(&task.name) {
+            caps[1].to_string()
+        } else {
+            "<default>".to_string()
+        };
+        issues
+            .entry(issue)
+            .and_modify(|d| *d = *d + task.duration)
+            .or_insert(task.duration);
+    }
+
+    writeln!(
+        &mut w,
+        "=== {:?}",
+        registry.get_start_time().unwrap().date_naive()
+    )?;
+
+    for (issue, duration) in issues {
+        writeln!(&mut w, "\t{}\t{}", format_duration(&duration), issue)?;
+    }
+
+    writeln!(
+        &mut w,
+        "-- Work time: {}",
+        format_duration(&registry.get_work_duration())
+    )?;
 
     Ok(())
 }

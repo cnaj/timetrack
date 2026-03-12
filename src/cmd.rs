@@ -82,4 +82,22 @@ impl Cmd {
             Ok(())
         })
     }
+
+    pub fn task_worklog(
+        &self,
+        mut w: impl io::Write,
+        path: &str,
+        scope: SummaryScope,
+    ) -> Result<()> {
+        let file = File::open(path).with_context(|| format!("Could not read file {}", path))?;
+        let lines = io::BufReader::new(file).lines();
+        let lines = LogLines::new(lines);
+        let mut day_collector = DayCollector::new(self.clock.clone(), lines);
+
+        day_collector.for_scope(scope, |tasks| {
+            print::task_worklog(&mut w, &tasks)?;
+            writeln!(&mut w)?;
+            Ok(())
+        })
+    }
 }

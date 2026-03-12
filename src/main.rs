@@ -35,6 +35,12 @@ enum Commands {
 
     /// Displays a list of today's recorded tasks.
     Tasks,
+
+    /// Displays tasks and logged times, grouped by issue key (prefix), per work day.
+    TaskWorklog {
+        #[command(subcommand)]
+        command: Option<ScopeCommands>,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -64,6 +70,9 @@ fn main() -> Result<()> {
         Some(Commands::Summary { command }) => cmd_summary(&cmd, &mut w, command, file_path)?,
         Some(Commands::Worklog { command }) => cmd_worklog(&cmd, &mut w, command, file_path)?,
         Some(Commands::Tasks) => cmd.tasks(&mut w, file_path)?,
+        Some(Commands::TaskWorklog { command }) => {
+            cmd_task_worklog(&cmd, &mut w, command, file_path)?
+        }
         None => cmd.summaries(&mut w, file_path, SummaryScope::Today)?,
     }
 
@@ -88,6 +97,16 @@ fn cmd_worklog(
 ) -> Result<()> {
     let scope = to_scope(command)?;
     cmd.worklog(&mut w, file_path, scope)
+}
+
+fn cmd_task_worklog(
+    cmd: &Cmd,
+    mut w: impl io::Write,
+    command: &Option<ScopeCommands>,
+    file_path: &str,
+) -> Result<()> {
+    let scope = to_scope(command)?;
+    cmd.task_worklog(&mut w, file_path, scope)
 }
 
 fn to_scope(comand: &Option<ScopeCommands>) -> Result<SummaryScope> {
