@@ -1,6 +1,6 @@
 [package]
 name = "timetrack"
-version = "0.4.2"
+version = "0.5.0"
 authors = ["Tomas Cernaj <tomas@cernaj.de>"]
 edition = "2024"
 
@@ -10,4 +10,5 @@ edition = "2024"
 anyhow = "1.0.100"
 chrono = "0.4.42"
 clap = { version = "4.5.53", features = ["derive"] }
+regex = "1.12.3"
 thiserror = "2.0.17"
