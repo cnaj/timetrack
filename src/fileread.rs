@@ -7,6 +7,7 @@ use std::io::BufRead;
 use std::path::Path;
 
 use crate::clock::Clock;
+use crate::cmd::SummaryScope;
 use crate::taskregistry::{TaskRegistry, TaskRegistryBuilder};
 use crate::timelog::TimelogEntry;
 use std::fmt::Debug;
@@ -94,6 +95,31 @@ where
         }
     }
 
+    pub fn for_scope<F>(&mut self, scope: SummaryScope, mut func: F) -> Result<()>
+    where
+        F: FnMut(TaskRegistry) -> Result<()>,
+    {
+        match scope {
+            SummaryScope::All => {
+                for day in self {
+                    func(day?.tasks)?
+                }
+            }
+            SummaryScope::Today => {
+                if let Some(tasks) = self.tasks_today()? {
+                    func(tasks)?
+                }
+            }
+            SummaryScope::Last(n) => {
+                for tasks in self.tasks_last_days(n)? {
+                    func(tasks)?
+                }
+            }
+        };
+
+        Ok(())
+    }
+
     fn today(&mut self) -> Result<Option<DayCollection>> {
         let last_day = self.try_fold(None, |_, day_result| day_result.map(Some))?;
         Ok(last_day.filter(|day| day.in_progress))
@@ -118,7 +144,7 @@ where
         Ok(days.into())
     }
 
-    pub fn tasks_last_days(&mut self, n: usize) -> Result<Vec<TaskRegistry>> {
+    fn tasks_last_days(&mut self, n: usize) -> Result<Vec<TaskRegistry>> {
         self.last_days(n)
             .map(|days| days.into_iter().map(|day| day.tasks).collect())
     }

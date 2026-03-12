@@ -63,29 +63,11 @@ impl Cmd {
         let lines = LogLines::new(lines);
         let mut day_collector = DayCollector::new(self.clock.clone(), lines);
 
-        match scope {
-            SummaryScope::All => {
-                for day in day_collector {
-                    let day = day?;
-                    print::day_summary(&mut w, &day.tasks)?;
-                    writeln!(&mut w)?;
-                }
-            }
-            SummaryScope::Today => {
-                if let Some(tasks) = day_collector.tasks_today()? {
-                    print::day_summary(&mut w, &tasks)?;
-                    writeln!(&mut w)?;
-                }
-            }
-            SummaryScope::Last(n) => {
-                for tasks in day_collector.tasks_last_days(n)? {
-                    print::day_summary(&mut w, &tasks)?;
-                    writeln!(&mut w)?;
-                }
-            }
-        };
-
-        Ok(())
+        day_collector.for_scope(scope, |tasks| {
+            print::day_summary(&mut w, &tasks)?;
+            writeln!(&mut w)?;
+            Ok(())
+        })
     }
 
     pub fn worklog(&self, mut w: impl io::Write, path: &str, scope: SummaryScope) -> Result<()> {
@@ -94,28 +76,10 @@ impl Cmd {
         let lines = LogLines::new(lines);
         let mut day_collector = DayCollector::new(self.clock.clone(), lines);
 
-        match scope {
-            SummaryScope::All => {
-                for day in day_collector {
-                    let day = day?;
-                    print::worklog(&mut w, &day.tasks)?;
-                    writeln!(&mut w)?;
-                }
-            }
-            SummaryScope::Today => {
-                if let Some(tasks) = day_collector.tasks_today()? {
-                    print::worklog(&mut w, &tasks)?;
-                    writeln!(&mut w)?;
-                }
-            }
-            SummaryScope::Last(n) => {
-                for tasks in day_collector.tasks_last_days(n)? {
-                    print::worklog(&mut w, &tasks)?;
-                    writeln!(&mut w)?;
-                }
-            }
-        };
-
-        Ok(())
+        day_collector.for_scope(scope, |tasks| {
+            print::worklog(&mut w, &tasks)?;
+            writeln!(&mut w)?;
+            Ok(())
+        })
     }
 }
