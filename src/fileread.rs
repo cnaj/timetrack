@@ -1,4 +1,5 @@
 use anyhow::{anyhow, Context, Result};
+use std::collections::VecDeque;
 use std::error::Error;
 use std::fs::File;
 use std::io;
@@ -96,6 +97,21 @@ where
     pub fn today(&mut self) -> Result<Option<DayCollection>> {
         let last_day = self.try_fold(None, |_, day_result| day_result.map(Some))?;
         Ok(last_day.filter(|day| day.in_progress))
+    }
+
+    pub fn last_days(&mut self, n: usize) -> Result<Vec<DayCollection>> {
+        let mut days = VecDeque::with_capacity(n);
+
+        for day in self {
+            let day = day?;
+            if !day.in_progress {
+                if days.len() == n {
+                    days.pop_front();
+                }
+                days.push_back(day);
+            }
+        }
+        Ok(days.into())
     }
 
     fn process_eof(&mut self) -> Option<Result<DayCollection>> {

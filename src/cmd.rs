@@ -2,7 +2,6 @@ use crate::clock::Clock;
 use crate::fileread::{DayCollector, LogLines};
 use crate::print;
 use anyhow::{Context, Result};
-use std::collections::VecDeque;
 use std::fs::File;
 use std::io;
 use std::io::BufRead;
@@ -87,19 +86,8 @@ impl Cmd {
                 }
             }
             SummaryScope::Last(n) => {
-                let mut days = VecDeque::with_capacity(n);
-
-                for day in day_collector {
-                    let day = day?;
-                    if !day.in_progress {
-                        if days.len() == n {
-                            days.pop_front();
-                        }
-                        days.push_back(day.tasks);
-                    }
-                }
-
-                for tasks in days {
+                for day in day_collector.last_days(n)? {
+                    let tasks = day.tasks;
                     print::day_summary(&mut w, &tasks)?;
                     writeln!(&mut w)?;
                 }
@@ -130,19 +118,8 @@ impl Cmd {
                 }
             }
             SummaryScope::Last(n) => {
-                let mut days = VecDeque::with_capacity(n);
-
-                for day in day_collector {
-                    let day = day?;
-                    if !day.in_progress {
-                        if days.len() == n {
-                            days.pop_front();
-                        }
-                        days.push_back(day.tasks);
-                    }
-                }
-
-                for tasks in days {
+                for day in day_collector.last_days(n)? {
+                    let tasks = day.tasks;
                     print::worklog(&mut w, &tasks)?;
                     writeln!(&mut w)?;
                 }
